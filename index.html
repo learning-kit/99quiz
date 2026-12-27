@@ -22,15 +22,16 @@ button:disabled{opacity:.45;cursor:default}
 #tables button[aria-pressed=true]::before{content:"✓\00a0"}
 #save{background:var(--on);color:#fff}#picked{margin:8px 0 0}
 .row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}
-#qrow{margin:0 0 20px}.sec{font-size:22px;line-height:1.2;margin:28px 0 14px;padding-top:24px;border-top:2px solid var(--on)}#go{width:100%;min-height:56px;font-size:20px;background:var(--on);color:#fff}
+#qrow,#lrow{margin:0 0 20px}#lrow button{padding:0}#lim::placeholder{color:inherit;opacity:.75;font-size:16px}.sec{font-size:22px;line-height:1.2;margin:28px 0 14px;padding-top:24px;border-top:2px solid var(--on)}#go{width:100%;min-height:56px;font-size:20px;background:var(--on);color:#fff}
 #qrow button{padding:0}
-#n,#q{width:88px;height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--box);padding:0 10px;font-size:18px}
+#n,#q,#lim{width:88px;height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--box);padding:0 10px;font-size:18px}
 .c{display:flex;gap:10px;align-items:center;min-height:44px;margin-bottom:16px}.c input{width:22px;height:22px;accent-color:var(--on)}
 #save,#again{width:100%;min-height:52px;margin-bottom:10px;font-size:18px}#msg{min-height:1.6em;margin:0}
 </style>
 <section><h1>九九乘法出題機</h1>
 <fieldset><legend>要考幾的乘法（打勾的會考）</legend><div id="tables"></div><p id="picked"></p><div class="row"><button id="all">全選</button><button id="hard">只考 6 到 9</button></div></fieldset>
 <label class="l" for="q">要出幾題（1 到 100）</label><div class="row" id="qrow"><input id="q" type="number" min="1" max="100" value="100" inputmode="numeric"><button data-q="10">10</button><button data-q="25">25</button><button data-q="50">50</button><button data-q="100">100</button></div>
+<label class="l" for="lim">線上練習限時幾分鐘（空白為不限時）</label><div class="row" id="lrow"><input id="lim" type="number" min="1" max="60" placeholder="不限時" inputmode="numeric"><button data-m="">不限</button><button data-m="3">3</button><button data-m="5">5</button><button data-m="10">10</button></div>
 <button id="go">開始線上練習</button>
 <h2 class="sec">列印考卷</h2>
 <label class="l" for="n">產生幾組不同的考卷（1 到 30）</label><input id="n" type="number" min="1" max="30" value="1" inputmode="numeric">
@@ -59,13 +60,15 @@ button:disabled{opacity:.45;cursor:default}
 #pad button{min-height:60px;font-size:26px;touch-action:manipulation}#pad [data-k=Enter]{background:var(--on);color:#fff;font-size:20px}#pad [data-k=Backspace]{font-size:18px}
 #done h2{font-size:34px;line-height:1.15;margin:8px 0}#pt{font:700 88px/1 Arial,sans-serif;margin:16px 0 8px}#pt small{font-size:26px;margin-left:6px}
 #miss{list-style:none;padding:0;margin:10px 0 24px}#miss li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--on);font-size:18px}
+#clock.hurry{color:light-dark(#a3123f,#ff9dbd);font-weight:700}
+#st{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin:16px 0}#st div{background:var(--box);border-radius:8px;padding:10px 12px}#st dt{font-size:15px}#st dd{margin:0;font-size:22px;font-weight:700;white-space:nowrap}
 #acts{display:grid;gap:10px}#acts button{min-height:52px;font-size:18px}#acts button:first-child{background:var(--on);color:#fff}
 </style>
 <main id="play" hidden>
 <div class="top"><b id="pn"></b><span id="clock"></span><button id="quit">結束</button></div><div id="bar"><i></i></div>
 <div id="ask"><span id="qq"></span><b id="aa"></b></div><p id="fb" role="status"></p>
 <div id="pad"></div></main>
-<main id="done" hidden><h2 id="dh"></h2><div id="pt"></div><p id="sum"></p><div id="missbox"><b>答錯的題目</b><ul id="miss"></ul></div><div id="acts"></div></main>
+<main id="done" hidden><h2 id="dh"></h2><div id="pt"></div><dl id="st"></dl><p id="sum"></p><div id="missbox"><b>答錯的題目</b><ul id="miss"></ul></div><div id="acts"></div></main>
 <script>// 九九乘法考卷：出題與 Word 產生（網頁與 Node 共用）
 const Quiz = (() => {
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -21970,10 +21973,11 @@ var __async = (__this, __arguments, generator) => {
 <script>{
 const $=i=>document.getElementById(i),hot=window.claude?.hot;
 let tables=[1,2,3,4,5,6,7,8,9],b,at=0,dl=null;
-try{const s=JSON.parse(localStorage.quiz);if(s.tables?.length)tables=s.tables;$('n').value=s.n||1;$('q').value=s.q||100;$('ans').checked=s.ans!==false}catch{}
+try{const s=JSON.parse(localStorage.quiz);if(s.tables?.length)tables=s.tables;$('n').value=s.n||1;$('q').value=s.q||100;$('lim').value=s.lim||'';$('ans').checked=s.ans!==false}catch{}
 const count=()=>Math.min(30,Math.max(1,parseInt($('n').value)||1));
 const total=()=>Math.min(100,Math.max(1,parseInt($('q').value)||100));
-const keep=()=>{try{localStorage.quiz=JSON.stringify({tables,n:count(),q:total(),ans:$('ans').checked})}catch{}};
+const limit=()=>{const v=parseInt($('lim').value);return v>0?Math.min(60,v):0};
+const keep=()=>{try{localStorage.quiz=JSON.stringify({tables,n:count(),q:total(),lim:limit(),ans:$('ans').checked})}catch{}};
 $('tables').innerHTML=[1,2,3,4,5,6,7,8,9].map(t=>`<button id="t${t}" data-t="${t}">${t}</button>`).join('');
 const pages=()=>b.papers.length*($('ans').checked?2:1);
 function show(){
@@ -21990,51 +21994,62 @@ $('tables').onclick=e=>{const t=+e.target.dataset.t;if(!t)return;
   if(tables.includes(t)){if(tables.length===1){$('msg').textContent='至少要選一個數字。';return}tables=tables.filter(x=>x!==t)}else tables=[...tables,t].sort();make()};
 $('all').onclick=()=>{tables=[1,2,3,4,5,6,7,8,9];make()};$('hard').onclick=()=>{tables=[6,7,8,9];make()};
 $('n').onchange=()=>{$('n').value=count();make()};$('q').onchange=()=>{$('q').value=total();make()};$('qrow').onclick=e=>{if(e.target.dataset.q){$('q').value=e.target.dataset.q;make()}};
+$('lim').onchange=()=>{$('lim').value=limit()||'';keep()};$('lrow').onclick=e=>{if('m' in e.target.dataset){$('lim').value=e.target.dataset.m;keep()}};
 $('ans').onchange=()=>{at=0;keep();show()};$('again').onclick=make;
 $('prev').onclick=()=>{at--;show()};$('next').onclick=()=>{at++;show()};
 $('save').onclick=async()=>{$('save').disabled=true;$('msg').textContent='正在產生 Word 檔…';
   try{const data=await docx.Packer.toBlob(Quiz.doc(docx,b,$('ans').checked));await dl.save({filename:`九九乘法測驗卷_${b.code}.docx`,data});$('msg').textContent='已送出下載。用 Word 開啟即可列印。'}
   catch{$('msg').textContent='沒有下載成功，請再按一次。'}$('save').disabled=false};
 // ---- 線上練習 ----
-// run：qs 題目、i 下一題、right 答對數、wrong 答錯紀錄、ms 作答時間
+// run：qs 題目、i 下一題、right 答對數、wrong 答錯紀錄、ms 作答時間；限時測驗另有 limit 毫秒、t0 開始時刻
 let run=null,typed='',state='idle',wait=0,last=0;
 const time=ms=>{const s=Math.round(ms/1000);return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
-const saveRun=()=>{try{run&&run.i<run.qs.length?localStorage.quizRun=JSON.stringify(run):localStorage.removeItem('quizRun')}catch{}};
+// 限時用實際時刻計算，關掉網頁或切到別頁時間照樣走
+const up=()=>!!run?.limit&&Date.now()>=run.t0+run.limit;
+const saveRun=()=>{try{run&&run.i<run.qs.length&&!up()?localStorage.quizRun=JSON.stringify(run):localStorage.removeItem('quizRun')}catch{}};
 const view=id=>{for(const v of ['setup','play','done'])$(v).hidden=v!==id;scrollTo(0,0)};
 $('pad').innerHTML=['1','2','3','4','5','6','7','8','9','Backspace','0','Enter'].map(k=>`<button data-k="${k}">${k==='Backspace'?'清除':k==='Enter'?'確定':k}</button>`).join('');
-function begin(qs){run={qs,i:0,right:0,wrong:[],ms:0};saveRun();view('play');ask()}
+function begin(qs,min=0){run={qs,i:0,right:0,wrong:[],ms:0,limit:min*60000,t0:Date.now()};saveRun();view('play');ask()}
 function ask(){
-  clearTimeout(wait);if(run.i>=run.qs.length)return finish();
+  clearTimeout(wait);if(run.i>=run.qs.length||up())return finish();
   state='ask';typed='';last=Date.now();const [x,y]=run.qs[run.i];
   $('pn').textContent=`第 ${run.i+1} 題，共 ${run.qs.length} 題`;$('qq').textContent=`${x} × ${y} =`;$('aa').textContent='';
-  $('fb').textContent='';$('fb').className='';$('clock').textContent=time(run.ms);
+  $('fb').textContent='';$('fb').className='';clock();
   $('bar').firstChild.style.width=run.i/run.qs.length*100+'%';document.querySelector('[data-k=Enter]').textContent='確定';
 }
 // 每次最多計 2 秒，螢幕關閉或切到別頁的時間不算
-function tick(){if(state!=='ask')return;const n=Date.now();run.ms+=Math.min(2000,n-last);last=n;$('clock').textContent=time(run.ms)}
-setInterval(tick,500);
+function clock(){
+  const left=run.limit?Math.max(0,run.t0+run.limit-Date.now()):0;
+  $('clock').textContent=run.limit?'剩下 '+time(Math.ceil(left/1000)*1000):time(run.ms);$('clock').className=run.limit&&left<=10000?'hurry':'';
+}
+function tick(){
+  if(!run||state==='idle')return;
+  if(run.limit){if(run.i<run.qs.length)run.ms=Math.min(run.limit,Date.now()-run.t0);clock();if(up())finish();return}
+  if(state!=='ask')return;const n=Date.now();run.ms+=Math.min(2000,n-last);last=n;clock()}
+setInterval(tick,250);
 function key(k){
   if(state==='right'){ask();if(state!=='ask'||k==='Enter')return}
   if(state==='wrong'){if(k==='Enter')ask();return}
   if(state!=='ask')return;
   if(k==='Backspace')typed='';else if(k!=='Enter')typed=(typed+k).slice(0,2);
   $('aa').textContent=typed;if(k!=='Enter'||!typed)return;
-  tick();const [x,y]=run.qs[run.i],ok=+typed===x*y;run.i++;
+  tick();if(state!=='ask')return;const [x,y]=run.qs[run.i],ok=+typed===x*y;run.i++;
   if(ok){run.right++;state='right';$('fb').textContent='答對了！';wait=setTimeout(ask,600)}
   else{run.wrong.push([x,y,+typed]);state='wrong';$('fb').className='bad';$('fb').textContent=`正確答案：${x} × ${y} = ${x*y}`;document.querySelector('[data-k=Enter]').textContent='下一題'}
   $('bar').firstChild.style.width=run.i/run.qs.length*100+'%';saveRun();
 }
 function finish(){
-  clearTimeout(wait);state='idle';saveRun();if(!run.i){run=null;saveRun();return view('setup')}
+  clearTimeout(wait);state='idle';saveRun();const late=up()&&run.i<run.qs.length;if(late)run.ms=run.limit;if(!run.i&&!late){run=null;saveRun();return view('setup')}
   const all=run.i>=run.qs.length,w=run.wrong;
-  $('dh').textContent=!all?'先練到這裡':w.length?'練習完成':'全部答對！';
-  $('pt').innerHTML=`${Math.floor(run.right/run.i*100)}<small>分</small>`;
-  $('sum').textContent=`作答 ${run.i} 題，答對 ${run.right} 題，用時 ${time(run.ms)}，平均每題 ${(run.ms/run.i/1000).toFixed(1)} 秒。`;
+  $('dh').textContent=late?'時間到！':!all?'先練到這裡':w.length?'練習完成':'全部答對！';
+  $('pt').innerHTML=`${Math.floor(run.right*100/run.qs.length)}<small>分</small>`;
+  $('st').innerHTML=[['完成題目',`${run.i}/${run.qs.length}`],['答對',`${run.right} 題`],['錯誤',`${w.length} 題`]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('sum').textContent=(run.limit?`限時 ${run.limit/60000} 分鐘，`:'')+`用時 ${time(run.ms)}`+(run.i?`，平均每題 ${(run.ms/run.i/1000).toFixed(1)} 秒。`:'。')+(all?'':'沒做完的題目不給分。');
   $('missbox').hidden=!w.length;$('miss').innerHTML=w.map(([x,y,a])=>`<li><b>${x} × ${y} = ${x*y}</b><span>你的答案：${a}</span></li>`).join('');
-  $('acts').innerHTML=(all?'':'<button data-a="on">繼續作答</button>')+(w.length?'<button data-a="miss">只練答錯的題目</button>':'')+'<button data-a="new">重新出題再練一次</button><button data-a="home">回到設定</button>';
+  $('acts').innerHTML=(all||late?'':'<button data-a="on">繼續作答</button>')+(w.length?'<button data-a="miss">只練答錯的題目</button>':'')+'<button data-a="new">重新出題再練一次</button><button data-a="home">回到設定</button>';
   view('done');
 }
-const fresh=()=>begin(Quiz.batch(tables,1,total()).papers[0]);
+const fresh=()=>begin(Quiz.batch(tables,1,total()).papers[0],limit());
 $('go').onclick=()=>{keep();fresh()};$('quit').onclick=finish;
 $('pad').onclick=e=>{const k=e.target.dataset.k;if(k)key(k)};
 $('acts').onclick=e=>{const a=e.target.dataset.a;
